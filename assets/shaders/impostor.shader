@@ -172,7 +172,7 @@ void CardLights(float3 position, float beyond, out float3 toward0, out float3 co
             }
         }
         const float map = uLightCone[i].z;
-        if (uShadowMaps > 1 && map > 1.5)
+        if (uShadowMaps == 2 && map > 1.5)
         {
             share *= reach.y;
         }
