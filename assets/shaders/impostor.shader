@@ -31,6 +31,7 @@ static const float kRoom = 1.06;         // a picture taken from one side reache
 static const float kComesIn = 1.3;       // ImpostorCards.h's kCardComesIn
 static const float kLeastShare = 0.02;   // a picture counting for less is not worth its reads
 static const float kEdge = 0.012;        // of a picture: its neighbours never show
+static const float kLitSide = 0.4;       // of a card's shadow, the share read on its side towards the light
 
 // `v` turned by the rotation `turn`.
 float3 Turned(float4 turn, float3 v)
@@ -112,16 +113,35 @@ void PlaceOn(float2 gridPlace, float3 toward, float3 onCard, float2 extent, floa
 // towards each (unit, world space) and its colour there, shadows, the
 // clouds' shade and distance taken in (LightPieces and ShadowsAtUnder, once
 // for the card). Any further light is left out: a card this small does not
-// show it.
-void CardLights(float3 position, out float3 toward0, out float3 colour0, out float3 toward1, out float3 colour1)
+// show it. `beyond` is how far the object reaches from its middle, in world
+// units.
+void CardLights(float3 position, float beyond, out float3 toward0, out float3 colour0, out float3 toward1,
+                out float3 colour1)
 {
     toward0 = float3(0.0, 1.0, 0.0);
     toward1 = float3(0.0, 1.0, 0.0);
     colour0 = float3(0.0, 0.0, 0.0);
     colour1 = float3(0.0, 0.0, 0.0);
+    // An object shades part of itself, a tree's lower tiers lying in its
+    // upper ones' shadow: its shadow is read at its middle, inside it and all
+    // in its own shadow, and on its side towards the light that casts it,
+    // none of it, and the two weighed as the trees of the RG40XX H's meadow
+    // measured against their meshes. What other things cast falls on both.
+    float3 shadowAt = position;
+    for (int caster = 0; caster < uLightCount; caster++)
+    {
+        if (uLightCone[caster].z > 0.5)
+        {
+            const float4 at = uLightPosition[caster];
+            const float3 toward = at.w > 0.5 ? normalize(at.xyz - position) : -uLightDirection[caster].xyz;
+            shadowAt = position + toward * beyond;
+            break;
+        }
+    }
     const float clouds = CloudShadeAt(position);
     const float3 lit = float3(1.0, 1.0, 1.0);
-    const float2 reach = ShadowsAtUnder(clouds, lit, lit, position);
+    const float2 reach = lerp(ShadowsAtUnder(clouds, lit, lit, position), ShadowsAtUnder(clouds, lit, lit, shadowAt),
+                              kLitSide);
     for (int i = 0; i < uLightCount; i++)
     {
         const float4 at = uLightPosition[i];
@@ -237,6 +257,16 @@ Card CardVertex(VertexIn v)
             position += SightAt(clip) * nearer;
         }
     }
+    if (uCasting != 0)
+    {
+        // Into a shadow map, the card stands nearer the light by the map's
+        // bias (what the backend's lift left of it) and half the object: it
+        // then shades its own middle and the ground round it as the object
+        // would, not a flat picture through its middle that the bias lifts
+        // out of its own shadow. Its shadow's outline is the same.
+        const float depthPerUnit = 0.5 * length(uMvp[2].xyz);
+        position += sight * (uShadowBias.x / max(depthPerUnit, 1e-6) + 0.5 * length(extent));
+    }
 
     Card o;
     o.clip = mul(uMvp, float4(position, 1.0));
@@ -254,7 +284,8 @@ Card CardVertex(VertexIn v)
     if (uLaidOver == 0 && uCasting == 0 && uShading != 0)
     {
         float3 toward0, colour0, toward1, colour1;
-        CardLights(mul(uModel, float4(v.position, 1.0)).xyz, toward0, colour0, toward1, colour1);
+        const float beyond = length(mul((float3x3)uModel, Turned(turn, float3(0.0, 0.0, length(extent)))));
+        CardLights(mul(uModel, float4(v.position, 1.0)).xyz, beyond, toward0, colour0, toward1, colour1);
         const float4 back = float4(-turn.xyz, turn.w);
         const float3 toward0Own = Turned(back, mul(toward0, (float3x3)uNormalMatrix));
         const float3 toward1Own = Turned(back, mul(toward1, (float3x3)uNormalMatrix));

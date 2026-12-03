@@ -144,7 +144,9 @@ bool ImpostorAsset::Adopt(const ImpostorFileHeader& header)
     m_Pictures.heightShift = static_cast<uint8_t>(heightShift);
     m_Pictures.hasAlpha = true;
     m_Surface = surface;
-    m_Pictures.filter = Deki::TextureFilter::Bilinear;
+    // Its levels blended where it has them: a far object then reads a picture
+    // its own size.
+    m_Pictures.filter = levels > 1 ? Deki::TextureFilter::Trilinear : Deki::TextureFilter::Bilinear;
     m_Pictures.revision = Deki3D::NextRevision();
     return true;
 }
