@@ -31,7 +31,7 @@ static const float kRoom = 1.06;         // a picture taken from one side reache
 static const float kComesIn = 1.3;       // ImpostorCards.h's kCardComesIn
 static const float kLeastShare = 0.02;   // a picture counting for less is not worth its reads
 static const float kEdge = 0.012;        // of a picture: its neighbours never show
-static const float kLitSide = 0.4;       // of a card's shadow, the share read on its side towards the light
+static const float kLitSide = 0.4;       // of a card's second light, the share of its shadow read on its lit side
 
 // `v` turned by the rotation `turn`.
 float3 Turned(float4 turn, float3 v)
@@ -114,19 +114,23 @@ void PlaceOn(float2 gridPlace, float3 toward, float3 onCard, float2 extent, floa
 // clouds' shade and distance taken in (LightPieces and ShadowsAtUnder, once
 // for the card). Any further light is left out: a card this small does not
 // show it. `beyond` is how far the object reaches from its middle, in world
-// units.
+// units. `inside0` is how much of the first light's share gets inside the
+// object, where the object shades itself: 1 when it casts no shadow.
 void CardLights(float3 position, float beyond, out float3 toward0, out float3 colour0, out float3 toward1,
-                out float3 colour1)
+                out float3 colour1, out float inside0)
 {
     toward0 = float3(0.0, 1.0, 0.0);
     toward1 = float3(0.0, 1.0, 0.0);
     colour0 = float3(0.0, 0.0, 0.0);
     colour1 = float3(0.0, 0.0, 0.0);
+    inside0 = 1.0;
     // An object shades part of itself, a tree's lower tiers lying in its
     // upper ones' shadow: its shadow is read at its middle, inside it and all
     // in its own shadow, and on its side towards the light that casts it,
-    // none of it, and the two weighed as the trees of the RG40XX H's meadow
-    // measured against their meshes. What other things cast falls on both.
+    // none of it. What other things cast falls on both. The first light's
+    // colour is its lit side's, and each pixel takes from it by how it faces
+    // the light (CardPixel): a tree's tiers stay bright on top and dark
+    // under, as its mesh's are. The second light takes the two weighed.
     float3 shadowAt = position;
     for (int caster = 0; caster < uLightCount; caster++)
     {
@@ -140,8 +144,8 @@ void CardLights(float3 position, float beyond, out float3 toward0, out float3 co
     }
     const float clouds = CloudShadeAt(position);
     const float3 lit = float3(1.0, 1.0, 1.0);
-    const float2 reach = lerp(ShadowsAtUnder(clouds, lit, lit, position), ShadowsAtUnder(clouds, lit, lit, shadowAt),
-                              kLitSide);
+    const float2 middle = ShadowsAtUnder(clouds, lit, lit, position);
+    const float2 side = ShadowsAtUnder(clouds, lit, lit, shadowAt);
     for (int i = 0; i < uLightCount; i++)
     {
         const float4 at = uLightPosition[i];
@@ -172,13 +176,16 @@ void CardLights(float3 position, float beyond, out float3 toward0, out float3 co
             }
         }
         const float map = uLightCone[i].z;
+        float inside = 1.0;
         if (uShadowMaps == 2 && map > 1.5)
         {
-            share *= reach.y;
+            share *= side.y;
+            inside = side.y > 1e-3 ? saturate(middle.y / side.y) : 1.0;
         }
         else if (uShadowMaps > 0 && map > 0.5)
         {
-            share *= reach.x;
+            share *= side.x;
+            inside = side.x > 1e-3 ? saturate(middle.x / side.x) : 1.0;
         }
         else if (uCloudShade != 0 && at.w < 0.5)
         {
@@ -189,14 +196,15 @@ void CardLights(float3 position, float beyond, out float3 toward0, out float3 co
         if (strength > dot(colour0, float3(0.3, 0.6, 0.1)))
         {
             toward1 = toward0;
-            colour1 = colour0;
+            colour1 = colour0 * lerp(inside0, 1.0, kLitSide);
             toward0 = toward;
             colour0 = colour;
+            inside0 = inside;
         }
-        else if (strength > dot(colour1, float3(0.3, 0.6, 0.1)))
+        else if (strength * lerp(inside, 1.0, kLitSide) > dot(colour1, float3(0.3, 0.6, 0.1)))
         {
             toward1 = toward;
-            colour1 = colour;
+            colour1 = colour * lerp(inside, 1.0, kLitSide);
         }
     }
 }
@@ -280,12 +288,13 @@ Card CardVertex(VertexIn v)
     o.lightA = float4(0.0, 1.0, 0.0, 0.0);
     o.lightB = float4(0.0, 0.0, 0.0, 1.0);
     o.lightC = float4(0.0, 0.0, 0.0, 0.0);
-    o.lightD = float4(0.0, 1.0, 0.0, 0.0);
+    o.lightD = float4(0.0, 1.0, 0.0, 1.0);
     if (uLaidOver == 0 && uCasting == 0 && uShading != 0)
     {
         float3 toward0, colour0, toward1, colour1;
+        float inside0;
         const float beyond = length(mul((float3x3)uModel, Turned(turn, float3(0.0, 0.0, length(extent)))));
-        CardLights(mul(uModel, float4(v.position, 1.0)).xyz, beyond, toward0, colour0, toward1, colour1);
+        CardLights(mul(uModel, float4(v.position, 1.0)).xyz, beyond, toward0, colour0, toward1, colour1, inside0);
         const float4 back = float4(-turn.xyz, turn.w);
         const float3 toward0Own = Turned(back, mul(toward0, (float3x3)uNormalMatrix));
         const float3 toward1Own = Turned(back, mul(toward1, (float3x3)uNormalMatrix));
@@ -293,7 +302,7 @@ Card CardVertex(VertexIn v)
         o.lightA = float4(toward0Own, colour0.r);
         o.lightB = float4(colour0.gb, toward1Own.xy);
         o.lightC = float4(toward1Own.z, colour1);
-        o.lightD = float4(upOwn, 0.0);
+        o.lightD = float4(upOwn, inside0);
     }
 
     // The three pictures round the line of sight: the corners of the
@@ -504,11 +513,16 @@ float4 CardPixel(Card i)
         else
         {
             // Whole: the card's two lights and the sky's, from CardVertex,
-            // in the object's own space, so the normal is not turned.
+            // in the object's own space, so the normal is not turned. What
+            // faces the first light is on the object's lit side and takes
+            // all of it; what it only grazes is as much inside the object,
+            // in its own shadow.
             const float3 colour0 = float3(i.lightA.w, i.lightB.xy);
             const float3 toward1 = float3(i.lightB.zw, i.lightC.x);
+            const float facing0 = max(dot(own, i.lightA.xyz), 0.0);
             light = lerp(uAmbientGround, uAmbient, dot(own, i.lightD.xyz) * 0.5 + 0.5) +
-                    colour0 * max(dot(own, i.lightA.xyz), 0.0) + i.lightC.yzw * max(dot(own, toward1), 0.0);
+                    colour0 * (facing0 * lerp(i.lightD.w, 1.0, facing0)) +
+                    i.lightC.yzw * max(dot(own, toward1), 0.0);
             light = min(light, 2.0);
         }
         // The weather, from the surface the picture shows.

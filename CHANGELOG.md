@@ -25,6 +25,16 @@ Notable changes to `deki-impostors`. Engine and editor changes are in the
   Impostor does.
 
 ### Changed
+- **A card in shadow keeps its lit side**: where a shadow-casting light
+  falls on a card, each pixel takes the light by how it faces it: what
+  faces the light is on the object's lit side and gets all of it, what it
+  only grazes is as much inside the object, in its own shadow. A tree's
+  tiers stay bright on top and dark under, as its mesh's are. One share of
+  the shadow for the whole card (0.4 of the lit side's) left near cards
+  flat and dark beside their meshes: trees on the RG40XX H kept 69% of
+  their brightness under the sun's shadows where their meshes kept 85%.
+  The light is still worked out once for the card; a pixel pays one
+  multiply more.
 - **Cards cast shadows**: a card drawn into a shadow map stands nearer the
   light by the map's bias (what deki-3d's lift left of it) and half its
   object, so it shades its own middle and the ground round it as the
