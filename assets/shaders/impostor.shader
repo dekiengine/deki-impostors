@@ -350,11 +350,11 @@ Card CardVertex(VertexIn v)
     // The haze: thicker with distance, leaning to its sun colour round the
     // sun. Per vertex, so a pixel pays one blend.
     o.haze = float4(0.0, 0.0, 0.0, 0.0);
-    if (uHazed != 0 && uHaze.a > 0.0 && uCasting == 0)
+    if (uHazed != 0 && (uHaze.a > 0.0 || uFog.x > 0.0) && uCasting == 0)
     {
         const float3 away = o.position - uEye;
         const float distance = length(away);
-        const float amount = 1.0 - exp(-uHaze.a * distance);
+        const float amount = HazeAmount(o.position);
         float sunward = saturate(dot(away, uHazeToward) / max(distance, 1e-6));
         sunward *= sunward;
         sunward *= sunward;
@@ -525,7 +525,7 @@ float4 CardPixel(Card i)
     float3 seen = (colour * light + sheen) * (1.0 - i.haze.a) + i.haze.rgb;
     if (uGraded != 0)
     {
-        seen = seen * uGrade.a + (dot(seen, uGrade.rgb) + uGradeLift);
+        seen = Graded(seen);
     }
     const float opacity = uLaidOver != 0 ? uOpacity * i.at2Shows.z : 1.0;
     return float4(seen * opacity, opacity);
