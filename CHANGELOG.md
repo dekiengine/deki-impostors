@@ -3,7 +3,7 @@
 Notable changes to `deki-impostors`. Engine and editor changes are in the
 [engine changelog](https://github.com/dekiengine/deki-engine/blob/master/CHANGELOG.md).
 
-## Unreleased
+## 0.50.0
 
 ### Added
 - **Impostors, a package of their own** (they were in deki-3d): an
