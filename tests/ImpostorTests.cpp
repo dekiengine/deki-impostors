@@ -7,6 +7,7 @@
 #include "../ImpostorAsset.h"
 #include "../ImpostorFrames.h"
 #include "deki-3d/Mesh3DBackend.h"
+#include "deki-3d/Raster3D.h"
 #include "../editor/ImpostorBaker.h"
 #include "deki-rendering/Etc2.h"
 #include "deki-rendering/editor/Etc2Encoder.h"
@@ -17,6 +18,7 @@
 #include <vector>
 
 using namespace Deki3D;
+using namespace DekiImpostors;
 
 namespace
 {
@@ -315,7 +317,7 @@ TEST(Impostor, ItsFileReadsBackAsItWasWritten)
     EXPECT_FLOAT_EQ(asset.Shape().middle.y, baked.shape.middle.y);
     // Tall pictures: the surface image goes to their right.
     const Deki3D::Texture3D& pictures = asset.Pictures();
-    EXPECT_EQ(pictures.surface, SurfaceLayer::Right);
+    EXPECT_EQ(asset.Surface(), SurfaceLayer::Right);
     EXPECT_EQ(pictures.width, baked.Width() * 2);
     EXPECT_EQ(pictures.height, baked.Height());
     EXPECT_EQ(1 << pictures.widthShift, pictures.width);
