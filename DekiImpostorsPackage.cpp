@@ -12,7 +12,7 @@ static bool s_ImpostorsRegistered = false;
 
 extern "C"
 {
-    DEKI_IMPOSTORS_API int DekiImpostorsEnsureRegistered(void)
+    DEKI_IMPOSTORS_API int DekiImpostorsEnsureRegistered()
     {
         if (s_ImpostorsRegistered)
         {
@@ -23,11 +23,11 @@ extern "C"
         return ::DekiImpostorsGetAutoComponentCount();
     }
 
-    DEKI_PLUGIN_API const char* DekiPluginGetName(void)
+    DEKI_PLUGIN_API const char* DekiPluginGetName()
     {
         return "Deki Impostors Package";
     }
-    DEKI_PLUGIN_API const char* DekiPluginGetVersion(void)
+    DEKI_PLUGIN_API const char* DekiPluginGetVersion()
     {
 #ifdef DEKI_PACKAGE_VERSION
         return DEKI_PACKAGE_VERSION;
@@ -35,15 +35,15 @@ extern "C"
         return "0.0.0-dev";
 #endif
     }
-    DEKI_PLUGIN_API int DekiPluginInit(void)
+    DEKI_PLUGIN_API int DekiPluginInit()
     {
         return 0;
     }
-    DEKI_PLUGIN_API void DekiPluginShutdown(void)
+    DEKI_PLUGIN_API void DekiPluginShutdown()
     {
         s_ImpostorsRegistered = false;
     }
-    DEKI_PLUGIN_API int DekiPluginGetComponentCount(void)
+    DEKI_PLUGIN_API int DekiPluginGetComponentCount()
     {
         return ::DekiImpostorsGetAutoComponentCount();
     }
@@ -51,7 +51,7 @@ extern "C"
     {
         return ::DekiImpostorsGetAutoComponentMeta(index);
     }
-    DEKI_PLUGIN_API void DekiPluginRegisterComponents(void)
+    DEKI_PLUGIN_API void DekiPluginRegisterComponents()
     {
         DekiImpostorsEnsureRegistered();
     }

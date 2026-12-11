@@ -7,6 +7,8 @@
 
 #include <deki/assets/AssetManager.h>
 
+#include <memory>
+
 namespace DekiImpostors
 {
 
@@ -21,22 +23,20 @@ void RegisterImpostorLoader()
 
     auto loader = [](const char* path) -> void*
     {
-        auto* impostor = new ImpostorAsset();
+        auto impostor = std::make_unique<ImpostorAsset>();
         if (impostor->LoadFromFile(path))
         {
-            return impostor;
+            return impostor.release();
         }
-        delete impostor;
         return nullptr;
     };
     auto memLoader = [](const uint8_t* data, size_t size) -> void*
     {
-        auto* impostor = new ImpostorAsset();
+        auto impostor = std::make_unique<ImpostorAsset>();
         if (impostor->LoadFromMemory(data, size))
         {
-            return impostor;
+            return impostor.release();
         }
-        delete impostor;
         return nullptr;
     };
     auto unloader = [](void* asset) { delete static_cast<ImpostorAsset*>(asset); };

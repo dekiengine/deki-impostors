@@ -200,8 +200,8 @@ struct BakeOutcome
 /// it could not.
 bool PictureAndSave(const Deki3D::Mesh3D& geometry, const std::vector<Deki3D::Material3D>& materials,
                     const std::string& projectPath, const std::string& relative,
-                    const DekiImpostors::ImpostorBakeSettings& settings, bool software, BakeOutcome& outcome,
-                    std::string& error)
+                    const DekiImpostors::ImpostorBakeSettings& settings, [[maybe_unused]] bool software,
+                    BakeOutcome& outcome, std::string& error)
 {
     if (projectPath.empty())
     {
@@ -225,8 +225,6 @@ bool PictureAndSave(const Deki3D::Mesh3D& geometry, const std::vector<Deki3D::Ma
         gpu = Deki3D::CreateGpuBackend();
         backend = gpu ? gpu : backend;
     }
-#else
-    (void)software;
 #endif
     DekiImpostors::BakedImpostor baked;
     const bool pictured = DekiImpostors::BakeImpostor(*backend, geometry, materials.data(),
@@ -501,7 +499,7 @@ public:
         look.tint = mesh->tintColor.ToABGR8888();
         look.doubleSided = mesh->doubleSided;
         const Clock::time_point now = Clock::now();
-        if (!(look == m_Look) || m_Stamp == 0)
+        if (look != m_Look || m_Stamp == 0)
         {
             m_Look = look;
             m_Stamp = StampOf(*geometry, MaterialsOf(*mesh), impostor->frames, impostor->pictureSize);
